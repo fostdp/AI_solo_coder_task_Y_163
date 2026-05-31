@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光学相干断层扫描 (OCT) 图像模拟</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>光学相干断层扫描 (OCT) 图像模拟</h1>
+            <p class="subtitle">Optical Coherence Tomography Image Simulation</p>
+        </header>
+
+        <div class="main-content">
+            <div class="control-panel">
+                <h2>扫描参数控制</h2>
+                
+                <div class="control-group">
+                    <label for="bandwidth">光源带宽 (nm)</label>
+                    <input type="range" id="bandwidth" min="20" max="200" value="80" step="1">
+                    <div class="value-display">当前值: <span id="bandwidthValue">80</span> nm</div>
+                </div>
+
+                <div class="control-group">
+                    <label for="axialResolution">轴向分辨率 (μm)</label>
+                    <input type="range" id="axialResolution" min="1" max="20" value="5" step="0.1">
+                    <div class="value-display">当前值: <span id="axialResolutionValue">5</span> μm</div>
+                </div>
+
+                <div class="control-group">
+                    <label for="scanSpeed">扫描速度 (A-scan/s)</label>
+                    <input type="range" id="scanSpeed" min="1000" max="100000" value="20000" step="1000">
+                    <div class="value-display">当前值: <span id="scanSpeedValue">20000</span></div>
+                </div>
+
+                <div class="control-group">
+                    <label for="noiseLevel">噪声水平</label>
+                    <input type="range" id="noiseLevel" min="0" max="1" value="0.3" step="0.01">
+                    <div class="value-display">当前值: <span id="noiseLevelValue">0.3</span></div>
+                </div>
+
+                <div class="control-group">
+                    <label for="scatteringCoeff">散射系数 (/mm)</label>
+                    <input type="range" id="scatteringCoeff" min="0.1" max="5.0" value="0.8" step="0.1">
+                    <div class="value-display">当前值: <span id="scatteringCoeffValue">0.8</span></div>
+                </div>
+
+                <div class="control-group">
+                    <label>
+                        <input type="checkbox" id="gpuAcceleration" checked>
+                        GPU加速
+                    </label>
+                    <div class="value-display" id="gpuStatus">检测中...</div>
+                </div>
+
+                <div class="button-group">
+                    <button id="startBtn" class="btn btn-primary">开始扫描</button>
+                    <button id="pauseBtn" class="btn btn-secondary">暂停</button>
+                    <button id="snapshotBtn" class="btn btn-success">保存快照</button>
+                    <button id="saveParamsBtn" class="btn btn-info">保存参数</button>
+                </div>
+
+                <div class="button-group">
+                    <button id="dicomBtn" class="btn btn-warning">导出DICOM</button>
+                    <button id="viewerBtn" class="btn btn-primary">医学查看器</button>
+                </div>
+
+                <div class="info-box">
+                    <h3>扫描信息</h3>
+                    <p>A-scan数量: <span id="aScanCount">0</span></p>
+                    <p>扫描深度: <span id="scanDepth">2.0</span> mm</p>
+                    <p>中心波长: 840 nm</p>
+                    <p>理论轴向分辨率: <span id="theoreticalResolution">-</span> μm</p>
+                    <p>有效分辨率: <span id="effectiveResolution">-</span> μm</p>
+                    <p>穿透深度: <span id="penetrationDepth">-</span> mm</p>
+                    <p>当前状态: <span id="status" class="status-idle">待机</span></p>
+                </div>
+
+                <div class="info-box">
+                    <h3>GPU状态</h3>
+                    <p>支持: <span id="gpuSupported">-</span></p>
+                    <p>启用: <span id="gpuEnabled">-</span></p>
+                    <p>加速比: <span id="gpuAccelFactor">-</span></p>
+                </div>
+            </div>
+
+            <div class="visualization-area">
+                <div class="canvas-container">
+                    <h3>视网膜结构与扫描线</h3>
+                    <canvas id="retinaCanvas" width="600" height="300"></canvas>
+                </div>
+
+                <div class="canvas-row">
+                    <div class="canvas-container">
+                        <h3>A-scan 信号</h3>
+                        <canvas id="aScanCanvas" width="300" height="250"></canvas>
+                    </div>
+                    <div class="canvas-container">
+                        <h3>B-scan 图像</h3>
+                        <canvas id="bScanCanvas" width="300" height="250"></canvas>
+                    </div>
+                </div>
+
+                <div class="canvas-container">
+                    <h3>干涉信号与散斑噪声</h3>
+                    <canvas id="interferenceCanvas" width="600" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="snapshots-section">
+            <h2>保存的快照</h2>
+            <div id="snapshotsContainer" class="snapshots-grid"></div>
+        </div>
+
+        <div id="dicomSection" class="dicom-section hidden">
+            <h2>DICOM存储</h2>
+            <div class="dicom-controls">
+                <button id="refreshDicomBtn" class="btn btn-info">刷新列表</button>
+                <button id="startPacsBtn" class="btn btn-success">启动PACS</button>
+                <button id="stopPacsBtn" class="btn btn-danger">停止PACS</button>
+            </div>
+            <div id="dicomList" class="dicom-list"></div>
+            <div id="pacsStatus" class="pacs-status"></div>
+        </div>
+    </div>
+
+    <div id="viewerModal" class="modal hidden">
+        <div class="modal-content viewer-modal">
+            <div class="modal-header">
+                <h2>医学图像查看器</h2>
+                <button class="close-btn" onclick="closeViewer()">&times;</button>
+            </div>
+            <div class="viewer-container">
+                <canvas id="medicalViewerCanvas" width="512" height="512"></canvas>
+                <div id="viewerControls"></div>
+            </div>
+            <div class="viewer-info">
+                <p><strong>操作说明:</strong></p>
+                <p>• 左键拖动: 调整窗宽窗位</p>
+                <p>• Shift+拖动: 平移图像</p>
+                <p>• 滚轮: 缩放</p>
+                <p>• 双击: 重置视图</p>
+                <p>• 右键拖动: 添加测量标尺</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="gpu-accelerator.js"></script>
+    <script src="oct-framework.js"></script>
+    <script src="medical-viewer.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
